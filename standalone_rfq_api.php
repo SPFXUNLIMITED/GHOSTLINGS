@@ -61,6 +61,9 @@ if (file_exists($envFile)) {
       standalone_rfq_api_fail(503, 'API configuration is unavailable.');
     }
     $value = trim($value);
+    if (strlen($value) >= 2 && ($value[0] === '"' || $value[0] === "'") && substr($value, -1) === $value[0]) {
+      $value = substr($value, 1, -1);
+    }
     if (!putenv($key . '=' . $value)) {
       error_log('standalone_rfq_api.php: Unable to set an environment variable.');
       standalone_rfq_api_fail(503, 'API configuration is unavailable.');
