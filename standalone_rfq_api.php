@@ -23,9 +23,12 @@
 header('Content-Type: application/json; charset=UTF-8');
 header('X-Content-Type-Options: nosniff');
 
-function standalone_rfq_api_fail(int $status, string $message): void {
+function standalone_rfq_api_fail(int $status, string $message, ?string $detail = null): void {
   http_response_code($status);
   $response = ['error' => $message];
+  if ($detail !== null) {
+    $response['detail'] = $detail;
+  }
   if (($_GET['debug_env'] ?? '') === '1') {
     $response['api_key_present'] = (string)(getenv('STANDALONE_TASK_API_KEY') ?: '') !== '';
     header('Cache-Control: no-store');
@@ -223,7 +226,7 @@ try {
     $pdo->rollBack();
   }
   error_log('standalone_rfq_api.php: ' . $e->getMessage());
-  standalone_rfq_api_fail(500, 'Unable to create the RFQ request.');
+  standalone_rfq_api_fail(500, 'Unable to create the RFQ request.', $e->getMessage());
 }
 
 http_response_code(201);
