@@ -14,6 +14,10 @@
  *
  * Success (HTTP 201): { "id": 123 }
  * Errors (HTTP 400, 401, 405, 422, 500, 503): { "error": "..." }
+ *
+ * Temporary diagnostic: POST with ?debug_env=1 reports api_key_present without
+ * creating an RFQ. Authentication is still required; diagnostic errors include
+ * the presence flag as well. The key value is never returned.
  */
 
 header('Content-Type: application/json; charset=UTF-8');
@@ -21,7 +25,12 @@ header('X-Content-Type-Options: nosniff');
 
 function standalone_rfq_api_fail(int $status, string $message): void {
   http_response_code($status);
-  echo json_encode(['error' => $message]);
+  $response = ['error' => $message];
+  if (($_GET['debug_env'] ?? '') === '1') {
+    $response['api_key_present'] = (string)(getenv('STANDALONE_TASK_API_KEY') ?: '') !== '';
+    header('Cache-Control: no-store');
+  }
+  echo json_encode($response);
   exit;
 }
 
@@ -30,6 +39,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
   standalone_rfq_api_fail(405, 'Method not allowed. Use POST.');
 }
 
+require_once __DIR__ . '/bootstrap_env.php';
+
 $expected_key = (string)(getenv('STANDALONE_TASK_API_KEY') ?: '');
 if ($expected_key === '') {
   standalone_rfq_api_fail(503, 'API key is not configured.');
@@ -37,6 +48,12 @@ if ($expected_key === '') {
 $provided_key = (string)($_SERVER['HTTP_X_API_KEY'] ?? '');
 if (!hash_equals($expected_key, $provided_key)) {
   standalone_rfq_api_fail(401, 'Invalid or missing API key.');
+}
+
+if (($_GET['debug_env'] ?? '') === '1') {
+  header('Cache-Control: no-store');
+  echo json_encode(['api_key_present' => true]);
+  exit;
 }
 
 $payload = json_decode((string)file_get_contents('php://input'));
