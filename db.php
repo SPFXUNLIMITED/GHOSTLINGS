@@ -646,8 +646,8 @@ if ((int)$fk_check->fetchColumn() === 0) {
 $pdo->exec("
   CREATE TABLE IF NOT EXISTS rfq_requests (
     id                 INT UNSIGNED NOT NULL AUTO_INCREMENT,
-    requested_by       INT UNSIGNED NOT NULL,
-    request_category   ENUM('machine','parts') NOT NULL DEFAULT 'machine',
+    requested_by       INT UNSIGNED NULL,
+    request_category   ENUM('machine','parts','po') NOT NULL DEFAULT 'machine',
     request_title      VARCHAR(255) NOT NULL,
     machine_size       VARCHAR(100) NULL,
     laser_watts        VARCHAR(50)  NULL,
@@ -678,7 +678,7 @@ $pdo->exec("
 
 // Add RFQ request category and parts fields if they do not exist yet
 foreach ([
-  "ALTER TABLE rfq_requests ADD COLUMN request_category ENUM('machine','parts') NOT NULL DEFAULT 'machine' AFTER requested_by",
+  "ALTER TABLE rfq_requests ADD COLUMN request_category ENUM('machine','parts','po') NOT NULL DEFAULT 'machine' AFTER requested_by",
   "ALTER TABLE rfq_requests ADD COLUMN part_category VARCHAR(100) NULL AFTER tube_type",
   "ALTER TABLE rfq_requests ADD COLUMN part_specs TEXT NULL AFTER part_category",
 ] as $sql) {
@@ -699,6 +699,16 @@ foreach ([
   ] as $sql) {
     $pdo->exec($sql);
   }
+}
+
+// Allow sessionless requests and the PO category used by the RFQ form.
+$rfq_requested_by = $pdo->query("SHOW COLUMNS FROM rfq_requests LIKE 'requested_by'")->fetch();
+if ($rfq_requested_by['Null'] !== 'YES') {
+  $pdo->exec("ALTER TABLE rfq_requests MODIFY requested_by INT UNSIGNED NULL");
+}
+$rfq_category = $pdo->query("SHOW COLUMNS FROM rfq_requests LIKE 'request_category'")->fetch();
+if (strpos($rfq_category['Type'], "'po'") === false) {
+  $pdo->exec("ALTER TABLE rfq_requests MODIFY request_category ENUM('machine','parts','po') NOT NULL DEFAULT 'machine'");
 }
 
 // Create rfq_quotes table for quote, lead time, and shipping tracking
