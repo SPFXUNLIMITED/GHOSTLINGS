@@ -39,7 +39,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
   standalone_rfq_api_fail(405, 'Method not allowed. Use POST.');
 }
 
-require_once __DIR__ . '/bootstrap_env.php';
+require_once __DIR__ . '/.env';
 
 $expected_key = (string)(getenv('STANDALONE_TASK_API_KEY') ?: '');
 if ($expected_key === '') {
