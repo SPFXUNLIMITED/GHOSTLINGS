@@ -39,7 +39,37 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
   standalone_rfq_api_fail(405, 'Method not allowed. Use POST.');
 }
 
-require_once __DIR__ . '/.env';
+$envFile = __DIR__ . '/.env';
+if (file_exists($envFile)) {
+  $envHandle = @fopen($envFile, 'r');
+  if ($envHandle === false) {
+    error_log('standalone_rfq_api.php: Unable to read .env file.');
+    standalone_rfq_api_fail(503, 'API configuration is unavailable.');
+  }
+  while (($line = fgets($envHandle)) !== false) {
+    $line = trim($line);
+    if ($line === '' || $line[0] === '#' || strpos($line, '=') === false) {
+      continue;
+    }
+    [$key, $value] = explode('=', $line, 2);
+    $key = trim($key);
+    if ($key === '') {
+      error_log('standalone_rfq_api.php: Empty environment variable name.');
+      standalone_rfq_api_fail(503, 'API configuration is unavailable.');
+    }
+    $value = trim($value);
+    if (!putenv($key . '=' . $value)) {
+      error_log('standalone_rfq_api.php: Unable to set an environment variable.');
+      standalone_rfq_api_fail(503, 'API configuration is unavailable.');
+    }
+  }
+  if (!feof($envHandle)) {
+    fclose($envHandle);
+    error_log('standalone_rfq_api.php: Unable to read .env file.');
+    standalone_rfq_api_fail(503, 'API configuration is unavailable.');
+  }
+  fclose($envHandle);
+}
 
 $expected_key = (string)(getenv('STANDALONE_TASK_API_KEY') ?: '');
 if ($expected_key === '') {
