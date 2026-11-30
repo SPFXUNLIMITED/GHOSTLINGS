@@ -256,6 +256,23 @@ function build_rfq_email_text(array $rfq): string {
     $lines[] = sprintf('%-15s%s', 'Machine Size:', trim((string)$rfq['machine_size']));
     $lines[] = sprintf('%-15s%s', 'Laser Watts:', trim((string)$rfq['laser_watts']));
     $lines[] = sprintf('%-15s%s', 'Tube Type:', trim((string)$rfq['tube_type']));
+    foreach ([
+      'power_supply_brand_model' => 'Power Supply:',
+      'limit_sensors' => 'Limit Sensors:',
+      'guide_rails' => 'Guide Rails:',
+      'controller' => 'Controller:',
+      'milliamp_gauge' => 'Milliamp Gauge:',
+      'z_axis_bed' => 'Bed Z-axis:',
+      'z_axis_head' => 'Head Z-axis:',
+      'side_access_doors' => 'Side Access Doors:',
+      'ccd_camera' => 'CCD Camera:',
+    ] as $field => $label) {
+      $value = trim((string)($rfq[$field] ?? ''));
+      if (in_array($field, ['milliamp_gauge', 'z_axis_bed', 'z_axis_head', 'ccd_camera'], true)) {
+        $value = $value === '1' ? 'Yes' : ($value === '0' ? 'No' : $value);
+      }
+      $lines[] = sprintf('%-20s%s', $label, $value !== '' ? $value : 'N/A');
+    }
     $lines[] = sprintf('%-15s%s', 'Incoterm:', $incoterm_label);
     $lines[] = '';
     $lines[] = $sep2;
@@ -1356,9 +1373,11 @@ if ($selected_rfq_id > 0) {
 
 if ($rfq_text_id > 0) {
   $txt = $pdo->prepare(
-    "SELECT r.id, r.request_category, r.request_title, r.machine_size, r.laser_watts, r.tube_type, r.part_category, r.part_specs, r.quantity,
+    "SELECT r.id, r.request_category, r.request_title, r.machine_size, r.laser_watts, r.tube_type,
+            r.power_supply_brand_model, r.limit_sensors, r.guide_rails, r.controller, r.milliamp_gauge,
+            r.z_axis_bed, r.z_axis_head, r.side_access_doors, r.ccd_camera, r.part_category, r.part_specs, r.quantity,
             r.required_features, r.additional_notes, r.request_status, r.acquisition_purpose, r.buyer_name, r.created_at,
-            r.contact_name, r.company_name, r.contact_email, r.contact_phone, r.po_supplier_info, r.po_unit_price, r.po_line_total,
+            u.contact_name, u.company_name, u.email AS contact_email, u.contact_phone, r.po_supplier_info, r.po_unit_price, r.po_line_total,
             r.po_expected_delivery_date, r.po_delivery_address, r.po_payment_terms, r.po_shipping_method, r.po_shipping_cost, r.po_total_amount,
             u.username AS requested_by_username, u.delivery_address AS delivery_address
      FROM rfq_requests r
