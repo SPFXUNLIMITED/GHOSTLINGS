@@ -7,7 +7,9 @@
  * request_category, request_type, acquisition_purpose, urgency, contact_name,
  * company_name, contact_email, contact_phone, buyer_name, buyer_company,
  * buyer_email, buyer_phone, request_title, machine_size, laser_watts, tube_type,
- * part_category, part_specs, quantity, required_features, additional_notes,
+ * power_supply_brand_model, limit_sensors, guide_rails, controller, milliamp_gauge,
+ * z_axis_bed, z_axis_head, side_access_doors, ccd_camera, part_category, part_specs,
+ * quantity, required_features, additional_notes,
  * po_supplier_info, po_unit_price, po_line_total, po_expected_delivery_date,
  * po_delivery_address, po_payment_terms, po_shipping_method, po_shipping_cost,
  * po_total_amount.
@@ -101,6 +103,8 @@ $fields = [
   'contact_name' => '', 'company_name' => '', 'contact_email' => '', 'contact_phone' => '',
   'buyer_name' => '', 'buyer_company' => '', 'buyer_email' => '', 'buyer_phone' => '',
   'request_title' => '', 'machine_size' => '', 'laser_watts' => '', 'tube_type' => '',
+  'power_supply_brand_model' => '', 'limit_sensors' => '', 'guide_rails' => '', 'controller' => '',
+  'milliamp_gauge' => '', 'z_axis_bed' => '', 'z_axis_head' => '', 'side_access_doors' => '', 'ccd_camera' => '',
   'part_category' => '', 'part_specs' => '', 'quantity' => '1',
   'required_features' => '', 'additional_notes' => '', 'po_supplier_info' => '',
   'po_unit_price' => '', 'po_line_total' => '', 'po_expected_delivery_date' => '',
@@ -202,16 +206,23 @@ try {
     'INSERT INTO rfq_requests
       (requested_by, request_category, acquisition_purpose, urgency, contact_name, company_name, contact_email, contact_phone,
        buyer_name, buyer_company, buyer_email, buyer_phone, request_title, machine_size, laser_watts, tube_type,
+       power_supply_brand_model, limit_sensors, guide_rails, controller, milliamp_gauge, z_axis_bed, z_axis_head, side_access_doors, ccd_camera,
        part_category, part_specs, quantity, required_features, additional_notes, po_supplier_info, po_unit_price, po_line_total,
        po_expected_delivery_date, po_delivery_address, po_payment_terms, po_shipping_method, po_shipping_cost, po_total_amount)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
   );
   $stmt->execute([
     null, $is_po ? 'po' : $fields['request_category'], $fields['acquisition_purpose'], $fields['urgency'],
     $nullable($fields['contact_name']), $nullable($fields['company_name']), $nullable($fields['contact_email']), $nullable($fields['contact_phone']),
     $nullable($fields['buyer_name']), $nullable($fields['buyer_company']), $nullable($fields['buyer_email']), $nullable($fields['buyer_phone']),
     $full_request_title, $is_machine ? $fields['machine_size'] : null, $is_machine ? $fields['laser_watts'] : null,
-    $is_machine ? $fields['tube_type'] : null, !$is_machine ? $fields['part_category'] : null,
+    $is_machine ? $fields['tube_type'] : null,
+    $is_machine ? $nullable($fields['power_supply_brand_model']) : null,
+    $is_machine ? $nullable($fields['limit_sensors']) : null, $is_machine ? $nullable($fields['guide_rails']) : null,
+    $is_machine ? $nullable($fields['controller']) : null, $is_machine ? $nullable($fields['milliamp_gauge']) : null,
+    $is_machine ? $nullable($fields['z_axis_bed']) : null, $is_machine ? $nullable($fields['z_axis_head']) : null,
+    $is_machine ? $nullable($fields['side_access_doors']) : null, $is_machine ? $nullable($fields['ccd_camera']) : null,
+    !$is_machine ? $fields['part_category'] : null,
     !$is_machine ? $fields['part_specs'] : null, (int)$fields['quantity'], $is_machine ? $fields['required_features'] : null,
     $nullable($fields['additional_notes']), $is_po ? $nullable($fields['po_supplier_info']) : null,
     $is_po ? $po_amounts['po_unit_price'] : null, $is_po ? $po_amounts['po_line_total'] : null,

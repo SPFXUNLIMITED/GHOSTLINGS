@@ -652,6 +652,15 @@ $pdo->exec("
     machine_size       VARCHAR(100) NULL,
     laser_watts        VARCHAR(50)  NULL,
     tube_type          VARCHAR(100) NULL,
+    power_supply_brand_model VARCHAR(255) NULL,
+    limit_sensors      VARCHAR(255) NULL,
+    guide_rails        VARCHAR(255) NULL,
+    controller         VARCHAR(255) NULL,
+    milliamp_gauge     VARCHAR(255) NULL,
+    z_axis_bed         VARCHAR(255) NULL,
+    z_axis_head        VARCHAR(255) NULL,
+    side_access_doors  VARCHAR(255) NULL,
+    ccd_camera         VARCHAR(255) NULL,
     part_category      VARCHAR(100) NULL,
     part_specs         TEXT         NULL,
     quantity           INT UNSIGNED NOT NULL DEFAULT 1,
@@ -698,6 +707,27 @@ foreach ([
     "ALTER TABLE rfq_requests MODIFY required_features TEXT NULL",
   ] as $sql) {
     $pdo->exec($sql);
+  }
+}
+
+// Add optional machine-specification fields to existing RFQ tables.
+foreach ([
+  "ALTER TABLE rfq_requests ADD COLUMN power_supply_brand_model VARCHAR(255) NULL",
+  "ALTER TABLE rfq_requests ADD COLUMN limit_sensors VARCHAR(255) NULL",
+  "ALTER TABLE rfq_requests ADD COLUMN guide_rails VARCHAR(255) NULL",
+  "ALTER TABLE rfq_requests ADD COLUMN controller VARCHAR(255) NULL",
+  "ALTER TABLE rfq_requests ADD COLUMN milliamp_gauge VARCHAR(255) NULL",
+  "ALTER TABLE rfq_requests ADD COLUMN z_axis_bed VARCHAR(255) NULL",
+  "ALTER TABLE rfq_requests ADD COLUMN z_axis_head VARCHAR(255) NULL",
+  "ALTER TABLE rfq_requests ADD COLUMN side_access_doors VARCHAR(255) NULL",
+  "ALTER TABLE rfq_requests ADD COLUMN ccd_camera VARCHAR(255) NULL",
+] as $sql) {
+  try {
+    $pdo->exec($sql);
+  } catch (PDOException $e) {
+    if ($e->getCode() !== '42S21') {
+      throw $e;
+    }
   }
 }
 
