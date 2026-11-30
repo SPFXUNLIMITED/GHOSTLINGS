@@ -2,6 +2,7 @@
 require __DIR__ . '/db.php';
 require __DIR__ . '/layout.php';
 require __DIR__ . '/auth.php';
+require_once __DIR__ . '/includes/rfq_helpers.php';
 
 // Add crate_cost column if it doesn't exist
 try {
@@ -130,9 +131,6 @@ function format_acquisition_purpose(array $rfq): string {
   $purpose = strtolower(trim((string)($rfq['acquisition_purpose'] ?? '')));
 
   $customer_name = trim((string)($rfq['buyer_name'] ?? ''));
-  if ($customer_name === '') {
-    $customer_name = trim((string)($rfq['contact_name'] ?? ''));
-  }
 
   if ($purpose === 'customer' || $purpose === 'customer request') {
     return $customer_name !== '' ? ('Customer Request: ' . $customer_name) : 'Customer Request';
@@ -186,12 +184,7 @@ function build_rfq_email_text(array $rfq): string {
   $email_heading = $is_purchase_order ? 'PURCHASE ORDER (PO)' : 'REQUEST FOR QUOTATION (RFQ)';
   $request_number_label = $is_purchase_order ? 'PO #:         ' : 'RFQ #:        ';
 
-  $contact_name  = trim((string)($rfq['contact_name']  ?? ''));
-  $company_name  = trim((string)($rfq['company_name']  ?? ''));
-  $contact_email = trim((string)($rfq['contact_email'] ?? ''));
-  $contact_phone = trim((string)($rfq['contact_phone'] ?? ''));
   $delivery_address = trim((string)($rfq['delivery_address'] ?? ''));
-  $requested_by  = trim((string)($rfq['requested_by_username'] ?? 'Unknown'));
 
   $lines = [
     $sep,
@@ -208,20 +201,7 @@ function build_rfq_email_text(array $rfq): string {
     $sep2,
   ];
 
-  if ($company_name !== '') {
-    $lines[] = sprintf('%-18s%s', 'Company:', $company_name);
-  }
-  if ($contact_name !== '') {
-    $lines[] = sprintf('%-18s%s', 'Contact:', $contact_name);
-  } else {
-    $lines[] = sprintf('%-18s%s', 'Requested By:', $requested_by);
-  }
-  if ($contact_email !== '') {
-    $lines[] = sprintf('%-18s%s', 'Email:', $contact_email);
-  }
-  if ($contact_phone !== '') {
-    $lines[] = sprintf('%-18s%s', 'Phone:', $contact_phone);
-  }
+  $lines = array_merge($lines, rfq_from_lines($rfq));
   $addr_display = $delivery_address !== '' ? $delivery_address : 'N/A';
   $addr_indent  = '  ';
   $addr_wrapped = wordwrap($addr_display, strlen($sep) - strlen($addr_indent), "\n" . $addr_indent, true);
@@ -1377,7 +1357,8 @@ if ($rfq_text_id > 0) {
             r.power_supply_brand_model, r.limit_sensors, r.guide_rails, r.controller, r.milliamp_gauge,
             r.z_axis_bed, r.z_axis_head, r.side_access_doors, r.ccd_camera, r.part_category, r.part_specs, r.quantity,
             r.required_features, r.additional_notes, r.request_status, r.acquisition_purpose, r.buyer_name, r.created_at,
-            u.contact_name, u.company_name, u.email AS contact_email, u.contact_phone, r.po_supplier_info, r.po_unit_price, r.po_line_total,
+            u.contact_name AS requester_contact_name, u.company_name AS requester_company_name,
+            u.email AS requester_email, u.contact_phone AS requester_phone, r.po_supplier_info, r.po_unit_price, r.po_line_total,
             r.po_expected_delivery_date, r.po_delivery_address, r.po_payment_terms, r.po_shipping_method, r.po_shipping_cost, r.po_total_amount,
             u.username AS requested_by_username, u.delivery_address AS delivery_address
      FROM rfq_requests r

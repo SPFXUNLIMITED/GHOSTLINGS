@@ -2,6 +2,7 @@
 require __DIR__ . '/db.php';
 require __DIR__ . '/layout.php';
 require __DIR__ . '/auth.php';
+require_once __DIR__ . '/includes/rfq_helpers.php';
 require_rfq_access();
 
 const MAX_RFQ_QUANTITY = 1000;
@@ -153,6 +154,8 @@ $fields = [
   'part_specs'      => '',
   'quantity'        => '1',
   'required_features' => '',
+  'air_pump_150w' => '',
+  'exhaust_fan_550w' => '',
   'additional_notes'  => '',
   'po_supplier_info' => '',
   'po_unit_price' => '',
@@ -255,6 +258,8 @@ if ($is_edit_mode && $_SERVER['REQUEST_METHOD'] !== 'POST') {
     $fields['part_specs'] = (string)($editing_rfq['part_specs'] ?? '');
     $fields['quantity'] = (string)($editing_rfq['quantity'] ?? '1');
     $fields['required_features'] = (string)($editing_rfq['required_features'] ?? '');
+    [$fields['required_features'], $optional_features] = rfq_split_optional_features($fields['required_features']);
+    $fields = array_merge($fields, $optional_features);
     $fields['additional_notes'] = (string)($editing_rfq['additional_notes'] ?? '');
     $fields['po_supplier_info'] = (string)($editing_rfq['po_supplier_info'] ?? '');
     $fields['po_unit_price'] = $editing_rfq['po_unit_price'] !== null ? (string)$editing_rfq['po_unit_price'] : '';
@@ -289,6 +294,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if ($forced_request_category !== null) {
     $fields['request_category'] = $forced_request_category;
   }
+  $stored_required_features = rfq_join_optional_features($fields['required_features'], $fields);
+  foreach ([
+    'milliamp_gauge' => 'Milliamp gauge',
+    'z_axis_bed' => 'Z-axis bed',
+    'z_axis_head' => 'Z-axis head',
+    'ccd_camera' => 'CCD camera',
+  ] as $toggle_field => $feature_label) {
+    $feature_line = $feature_label . ': required';
+    if ($fields[$toggle_field] !== '' && !in_array($feature_line, preg_split('/\R/', $stored_required_features), true)) {
+      $stored_required_features = rtrim($stored_required_features);
+      if ($stored_required_features !== '') {
+        $stored_required_features .= "\n";
+      }
+      $stored_required_features .= $feature_line;
+    }
+  }
 
   if (!in_array($fields['request_type'], REQUEST_TYPES, true)) {
     $errors[] = 'Request type must be one of: ' . implode(', ', REQUEST_TYPES) . '.';
@@ -307,7 +328,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($fields['machine_size'] === '') $errors[] = 'Machine size is required for machine requests.';
     if ($fields['laser_watts'] === '') $errors[] = 'Laser watts is required for machine requests.';
     if ($fields['tube_type'] === '') $errors[] = 'Tube type is required for machine requests.';
-    if ($fields['required_features'] === '') $errors[] = 'Required features are required for machine requests.';
+    if ($stored_required_features === '') $errors[] = 'Required features are required for machine requests.';
   } else {
     if ($fields['part_category'] === '') $errors[] = 'Part category is required for parts requests.';
     if ($fields['part_specs'] === '') $errors[] = 'Part specs are required for parts requests.';
@@ -330,7 +351,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
   }
 
-  if (strlen($fields['required_features']) > 5000) {
+  if (strlen($stored_required_features) > 5000) {
     $errors[] = 'Required features must be 5000 characters or fewer.';
   }
   if (strlen($fields['part_specs']) > 5000) {
@@ -486,27 +507,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   }
 
   if (!$errors) {
+    $fields['required_features'] = $stored_required_features;
     $stored_request_category = $fields['request_type'] === 'PO' ? 'po' : $fields['request_category'];
     $full_request_title = $fields['request_type'] . ': ' . $fields['request_title'];
-    foreach ([
-      'milliamp_gauge' => 'Milliamp gauge',
-      'z_axis_bed' => 'Z-axis bed',
-      'z_axis_head' => 'Z-axis head',
-      'ccd_camera' => 'CCD camera',
-    ] as $toggle_field => $feature_label) {
-      $feature_line = $feature_label . ': required';
-      if ($fields[$toggle_field] !== '' && !in_array($feature_line, preg_split('/\R/', $fields['required_features']), true)) {
-        $fields['required_features'] = rtrim($fields['required_features']);
-        if ($fields['required_features'] !== '') {
-          $fields['required_features'] .= "\n";
-        }
-        $fields['required_features'] .= $feature_line;
-      }
-    }
     if ($is_edit_mode) {
       $stmt = $pdo->prepare(
         "UPDATE rfq_requests SET
-          requested_by = COALESCE(requested_by, ?), request_category = ?, acquisition_purpose = ?, urgency = ?, buyer_name = ?, buyer_company = ?, buyer_email = ?, buyer_phone = ?,
+          requested_by = ?, request_category = ?, acquisition_purpose = ?, urgency = ?, buyer_name = ?, buyer_company = ?, buyer_email = ?, buyer_phone = ?,
           request_title = ?, machine_size = ?, laser_watts = ?, tube_type = ?, power_supply_brand_model = ?, limit_sensors = ?, guide_rails = ?, controller = ?,
           milliamp_gauge = ?, z_axis_bed = ?, z_axis_head = ?, side_access_doors = ?, ccd_camera = ?, part_category = ?, part_specs = ?,
           quantity = ?, required_features = ?, additional_notes = ?, po_supplier_info = ?, po_unit_price = ?, po_line_total = ?,
@@ -877,6 +884,12 @@ render_alibaba_workflow_banner('create_rfq');
       <textarea name="required_features" rows="5" maxlength="5000" data-required-on="machine"
                placeholder="List required machine features: chiller type, autofocus, rotary, software support, etc."><?= h($fields['required_features']) ?></textarea>
     </div>
+    <?php foreach (RFQ_OPTIONAL_FEATURES as $feature_field => $feature_label): ?>
+    <div class="machine-only">
+      <label for="<?= h($feature_field) ?>"><?= h($feature_label) ?></label>
+      <input type="checkbox" id="<?= h($feature_field) ?>" name="<?= h($feature_field) ?>" value="1" <?= $fields[$feature_field] === '1' ? 'checked' : '' ?> />
+    </div>
+    <?php endforeach; ?>
     <div class="full parts-only">
       <label>Part Specs <span style="color:var(--d)">*</span></label>
       <textarea name="part_specs" rows="5" maxlength="5000" data-required-on="parts"

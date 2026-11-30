@@ -2,6 +2,7 @@
 require __DIR__ . '/db.php';
 require __DIR__ . '/layout.php';
 require __DIR__ . '/auth.php';
+require_once __DIR__ . '/includes/rfq_helpers.php';
 require_rfq_access();
 
 const MAX_LEAD_TIME_DAYS = 3650;
@@ -81,10 +82,6 @@ function format_acquisition_purpose(array $rfq): string {
   $purpose = strtolower(trim((string)($rfq['acquisition_purpose'] ?? '')));
 
   $customer_name = trim((string)($rfq['buyer_name'] ?? ''));
-  if ($customer_name === '') {
-    $customer_name = trim((string)($rfq['contact_name'] ?? ''));
-  }
-
   if ($purpose === 'customer' || $purpose === 'customer request') {
     return $customer_name !== '' ? ('Customer Request: ' . $customer_name) : 'Customer Request';
   }
@@ -103,12 +100,6 @@ function build_rfq_email_text(array $rfq): string {
   $sep2 = str_repeat('-', 60);
   $date = date('F j, Y', strtotime((string)$rfq['created_at']));
 
-  $contact_name  = trim((string)($rfq['contact_name']  ?? ''));
-  $company_name  = trim((string)($rfq['company_name']  ?? ''));
-  $contact_email = trim((string)($rfq['contact_email'] ?? ''));
-  $contact_phone = trim((string)($rfq['contact_phone'] ?? ''));
-  $requested_by  = trim((string)($rfq['requested_by_username'] ?? 'Unknown'));
-
   $lines = [
     $sep,
     'REQUEST FOR QUOTATION (RFQ)',
@@ -124,20 +115,7 @@ function build_rfq_email_text(array $rfq): string {
     $sep2,
   ];
 
-  if ($company_name !== '') {
-    $lines[] = 'Company:      ' . $company_name;
-  }
-  if ($contact_name !== '') {
-    $lines[] = 'Contact:      ' . $contact_name;
-  } else {
-    $lines[] = 'Requested By: ' . $requested_by;
-  }
-  if ($contact_email !== '') {
-    $lines[] = 'Email:        ' . $contact_email;
-  }
-  if ($contact_phone !== '') {
-    $lines[] = 'Phone:        ' . $contact_phone;
-  }
+  $lines = array_merge($lines, rfq_from_lines($rfq));
 
   $request_category = trim((string)($rfq['request_category'] ?? 'machine'));
   $is_parts_request = $request_category === 'parts';
@@ -885,8 +863,8 @@ if ($rfq_text_id > 0) {
   $txt = $pdo->prepare(
     "SELECT r.id, r.request_category, r.request_title, r.machine_size, r.laser_watts, r.tube_type, r.part_category, r.part_specs, r.quantity,
             r.required_features, r.additional_notes, r.request_status, r.acquisition_purpose, r.buyer_name, r.created_at,
-            r.contact_name, r.company_name, r.contact_email, r.contact_phone,
-            u.username AS requested_by_username
+            u.contact_name AS requester_contact_name, u.company_name AS requester_company_name,
+            u.email AS requester_email, u.contact_phone AS requester_phone, u.username AS requested_by_username
      FROM rfq_requests r
      LEFT JOIN users u ON u.id = r.requested_by
      WHERE r.id = ? LIMIT 1"
