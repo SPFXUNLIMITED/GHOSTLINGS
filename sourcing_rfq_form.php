@@ -140,6 +140,15 @@ $fields = [
   'machine_size'    => '',
   'laser_watts'     => '',
   'tube_type'       => '',
+  'power_supply_brand_model' => '',
+  'limit_sensors'   => '',
+  'guide_rails'     => '',
+  'controller'      => '',
+  'milliamp_gauge'  => '',
+  'z_axis_bed'      => '',
+  'z_axis_head'     => '',
+  'side_access_doors' => '',
+  'ccd_camera'      => '',
   'part_category'   => '',
   'part_specs'      => '',
   'quantity'        => '1',
@@ -196,7 +205,9 @@ $fields['po_delivery_address'] = $profile_delivery_address;
 if ($is_edit_mode && $_SERVER['REQUEST_METHOD'] !== 'POST') {
   $edit_stmt = $pdo->prepare(
     "SELECT id, request_category, acquisition_purpose, urgency, buyer_name, buyer_company, buyer_email, buyer_phone,
-            request_title, machine_size, laser_watts, tube_type, part_category, part_specs, quantity, required_features, additional_notes,
+            request_title, machine_size, laser_watts, tube_type, power_supply_brand_model, limit_sensors, guide_rails, controller,
+            milliamp_gauge, z_axis_bed, z_axis_head, side_access_doors, ccd_camera,
+            part_category, part_specs, quantity, required_features, additional_notes,
             po_supplier_info, po_unit_price, po_line_total, po_expected_delivery_date, po_delivery_address, po_payment_terms,
             po_shipping_method, po_shipping_cost, po_total_amount, image_path, image_thumb
      FROM rfq_requests
@@ -231,6 +242,15 @@ if ($is_edit_mode && $_SERVER['REQUEST_METHOD'] !== 'POST') {
     $fields['machine_size'] = (string)($editing_rfq['machine_size'] ?? '');
     $fields['laser_watts'] = (string)($editing_rfq['laser_watts'] ?? '');
     $fields['tube_type'] = (string)($editing_rfq['tube_type'] ?? '');
+    $fields['power_supply_brand_model'] = (string)($editing_rfq['power_supply_brand_model'] ?? '');
+    $fields['limit_sensors'] = (string)($editing_rfq['limit_sensors'] ?? '');
+    $fields['guide_rails'] = (string)($editing_rfq['guide_rails'] ?? '');
+    $fields['controller'] = (string)($editing_rfq['controller'] ?? '');
+    $fields['milliamp_gauge'] = (string)($editing_rfq['milliamp_gauge'] ?? '');
+    $fields['z_axis_bed'] = (string)($editing_rfq['z_axis_bed'] ?? '');
+    $fields['z_axis_head'] = (string)($editing_rfq['z_axis_head'] ?? '');
+    $fields['side_access_doors'] = (string)($editing_rfq['side_access_doors'] ?? '');
+    $fields['ccd_camera'] = (string)($editing_rfq['ccd_camera'] ?? '');
     $fields['part_category'] = (string)($editing_rfq['part_category'] ?? '');
     $fields['part_specs'] = (string)($editing_rfq['part_specs'] ?? '');
     $fields['quantity'] = (string)($editing_rfq['quantity'] ?? '1');
@@ -468,11 +488,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if (!$errors) {
     $stored_request_category = $fields['request_type'] === 'PO' ? 'po' : $fields['request_category'];
     $full_request_title = $fields['request_type'] . ': ' . $fields['request_title'];
+    foreach ([
+      'milliamp_gauge' => 'Milliamp gauge',
+      'z_axis_bed' => 'Z-axis bed',
+      'z_axis_head' => 'Z-axis head',
+      'ccd_camera' => 'CCD camera',
+    ] as $toggle_field => $feature_label) {
+      $feature_line = $feature_label . ': required';
+      if ($fields[$toggle_field] !== '' && !in_array($feature_line, preg_split('/\R/', $fields['required_features']), true)) {
+        $fields['required_features'] = rtrim($fields['required_features']);
+        if ($fields['required_features'] !== '') {
+          $fields['required_features'] .= "\n";
+        }
+        $fields['required_features'] .= $feature_line;
+      }
+    }
     if ($is_edit_mode) {
       $stmt = $pdo->prepare(
         "UPDATE rfq_requests SET
           request_category = ?, acquisition_purpose = ?, urgency = ?, buyer_name = ?, buyer_company = ?, buyer_email = ?, buyer_phone = ?,
-          request_title = ?, machine_size = ?, laser_watts = ?, tube_type = ?, part_category = ?, part_specs = ?,
+          request_title = ?, machine_size = ?, laser_watts = ?, tube_type = ?, power_supply_brand_model = ?, limit_sensors = ?, guide_rails = ?, controller = ?,
+          milliamp_gauge = ?, z_axis_bed = ?, z_axis_head = ?, side_access_doors = ?, ccd_camera = ?, part_category = ?, part_specs = ?,
           quantity = ?, required_features = ?, additional_notes = ?, po_supplier_info = ?, po_unit_price = ?, po_line_total = ?,
           po_expected_delivery_date = ?, po_delivery_address = ?, po_payment_terms = ?, po_shipping_method = ?, po_shipping_cost = ?, po_total_amount = ?,
           image_path = COALESCE(?, image_path), image_thumb = COALESCE(?, image_thumb)
@@ -490,6 +526,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $fields['request_category'] === 'machine' ? $fields['machine_size'] : null,
         $fields['request_category'] === 'machine' ? $fields['laser_watts'] : null,
         $fields['request_category'] === 'machine' ? $fields['tube_type'] : null,
+        $fields['request_category'] === 'machine' ? ($fields['power_supply_brand_model'] === '' ? null : $fields['power_supply_brand_model']) : null,
+        $fields['request_category'] === 'machine' ? ($fields['limit_sensors'] === '' ? null : $fields['limit_sensors']) : null,
+        $fields['request_category'] === 'machine' ? ($fields['guide_rails'] === '' ? null : $fields['guide_rails']) : null,
+        $fields['request_category'] === 'machine' ? ($fields['controller'] === '' ? null : $fields['controller']) : null,
+        $fields['request_category'] === 'machine' ? ($fields['milliamp_gauge'] === '' ? null : $fields['milliamp_gauge']) : null,
+        $fields['request_category'] === 'machine' ? ($fields['z_axis_bed'] === '' ? null : $fields['z_axis_bed']) : null,
+        $fields['request_category'] === 'machine' ? ($fields['z_axis_head'] === '' ? null : $fields['z_axis_head']) : null,
+        $fields['request_category'] === 'machine' ? ($fields['side_access_doors'] === '' ? null : $fields['side_access_doors']) : null,
+        $fields['request_category'] === 'machine' ? ($fields['ccd_camera'] === '' ? null : $fields['ccd_camera']) : null,
         $fields['request_category'] === 'parts' ? $fields['part_category'] : null,
         $fields['request_category'] === 'parts' ? $fields['part_specs'] : null,
         (int)$fields['quantity'],
@@ -516,12 +561,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           (
             requested_by, request_category, acquisition_purpose, urgency, contact_name, company_name, contact_email, contact_phone,
             buyer_name, buyer_company, buyer_email, buyer_phone,
-            request_title, machine_size, laser_watts, tube_type, part_category, part_specs,
+            request_title, machine_size, laser_watts, tube_type, power_supply_brand_model, limit_sensors, guide_rails, controller,
+            milliamp_gauge, z_axis_bed, z_axis_head, side_access_doors, ccd_camera, part_category, part_specs,
             quantity, required_features, additional_notes, po_supplier_info, po_unit_price, po_line_total, po_expected_delivery_date,
             po_delivery_address, po_payment_terms, po_shipping_method, po_shipping_cost, po_total_amount,
             image_path, image_thumb
           )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
       );
       $stmt->execute([
         (int)current_user_id(),
@@ -540,6 +586,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $fields['request_category'] === 'machine' ? $fields['machine_size'] : null,
         $fields['request_category'] === 'machine' ? $fields['laser_watts'] : null,
         $fields['request_category'] === 'machine' ? $fields['tube_type'] : null,
+        $fields['request_category'] === 'machine' ? ($fields['power_supply_brand_model'] === '' ? null : $fields['power_supply_brand_model']) : null,
+        $fields['request_category'] === 'machine' ? ($fields['limit_sensors'] === '' ? null : $fields['limit_sensors']) : null,
+        $fields['request_category'] === 'machine' ? ($fields['guide_rails'] === '' ? null : $fields['guide_rails']) : null,
+        $fields['request_category'] === 'machine' ? ($fields['controller'] === '' ? null : $fields['controller']) : null,
+        $fields['request_category'] === 'machine' ? ($fields['milliamp_gauge'] === '' ? null : $fields['milliamp_gauge']) : null,
+        $fields['request_category'] === 'machine' ? ($fields['z_axis_bed'] === '' ? null : $fields['z_axis_bed']) : null,
+        $fields['request_category'] === 'machine' ? ($fields['z_axis_head'] === '' ? null : $fields['z_axis_head']) : null,
+        $fields['request_category'] === 'machine' ? ($fields['side_access_doors'] === '' ? null : $fields['side_access_doors']) : null,
+        $fields['request_category'] === 'machine' ? ($fields['ccd_camera'] === '' ? null : $fields['ccd_camera']) : null,
         $fields['request_category'] === 'parts' ? $fields['part_category'] : null,
         $fields['request_category'] === 'parts' ? $fields['part_specs'] : null,
         (int)$fields['quantity'],
@@ -707,6 +762,52 @@ render_alibaba_workflow_banner('create_rfq');
       <input type="text" name="tube_type" maxlength="100" data-required-on="machine"
              value="<?= h($fields['tube_type']) ?>"
              placeholder="e.g. RECI W6, Yongli A8" />
+    </div>
+    <div class="machine-only">
+      <label>Power Supply Brand/Model</label>
+      <input type="text" name="power_supply_brand_model" maxlength="255"
+             value="<?= h($fields['power_supply_brand_model']) ?>"
+             placeholder="e.g. Yongli YL-U2, Cloudray HY-DY20" />
+    </div>
+    <div class="machine-only">
+      <label>Limit Sensors</label>
+      <input type="text" name="limit_sensors" maxlength="255"
+             value="<?= h($fields['limit_sensors']) ?>"
+             placeholder="e.g. Fotek PL-05N inductive proximity switches" />
+    </div>
+    <div class="machine-only">
+      <label>Guide Rails</label>
+      <input type="text" name="guide_rails" maxlength="255"
+             value="<?= h($fields['guide_rails']) ?>"
+             placeholder="Hiwin only" />
+    </div>
+    <div class="machine-only">
+      <label>Controller</label>
+      <input type="text" name="controller" maxlength="255"
+             value="<?= h($fields['controller']) ?>"
+             placeholder="newest Ruida with physical buttons, not touchscreen" />
+    </div>
+    <div class="machine-only">
+      <label>Side Access Doors</label>
+      <input type="text" name="side_access_doors" maxlength="255"
+             value="<?= h($fields['side_access_doors']) ?>"
+             placeholder="premium latch handles" />
+    </div>
+    <div class="machine-only">
+      <label>Milliamp Gauge</label>
+      <input type="checkbox" name="milliamp_gauge" value="1" <?= $fields['milliamp_gauge'] === '1' ? 'checked' : '' ?> />
+    </div>
+    <div class="machine-only">
+      <label>Z-axis Bed</label>
+      <input type="checkbox" name="z_axis_bed" value="1" <?= $fields['z_axis_bed'] === '1' ? 'checked' : '' ?> />
+    </div>
+    <div class="machine-only">
+      <label>Z-axis Head</label>
+      <input type="checkbox" name="z_axis_head" value="1" <?= $fields['z_axis_head'] === '1' ? 'checked' : '' ?> />
+    </div>
+    <div class="machine-only">
+      <label>CCD Camera</label>
+      <input type="checkbox" name="ccd_camera" value="1" <?= $fields['ccd_camera'] === '1' ? 'checked' : '' ?> />
     </div>
     <div class="parts-only">
       <label>Part Category <span style="color:var(--d)">*</span></label>
