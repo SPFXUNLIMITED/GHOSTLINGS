@@ -506,7 +506,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($is_edit_mode) {
       $stmt = $pdo->prepare(
         "UPDATE rfq_requests SET
-          request_category = ?, acquisition_purpose = ?, urgency = ?, buyer_name = ?, buyer_company = ?, buyer_email = ?, buyer_phone = ?,
+          requested_by = COALESCE(requested_by, ?), request_category = ?, acquisition_purpose = ?, urgency = ?, buyer_name = ?, buyer_company = ?, buyer_email = ?, buyer_phone = ?,
           request_title = ?, machine_size = ?, laser_watts = ?, tube_type = ?, power_supply_brand_model = ?, limit_sensors = ?, guide_rails = ?, controller = ?,
           milliamp_gauge = ?, z_axis_bed = ?, z_axis_head = ?, side_access_doors = ?, ccd_camera = ?, part_category = ?, part_specs = ?,
           quantity = ?, required_features = ?, additional_notes = ?, po_supplier_info = ?, po_unit_price = ?, po_line_total = ?,
@@ -515,6 +515,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
          WHERE id = ?"
       );
       $stmt->execute([
+        current_user_id(),
         $stored_request_category,
         $fields['acquisition_purpose'],
         $fields['urgency'],
