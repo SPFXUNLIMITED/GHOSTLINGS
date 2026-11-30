@@ -2,6 +2,7 @@
 require __DIR__ . '/db.php';
 require __DIR__ . '/layout.php';
 require __DIR__ . '/auth.php';
+require_once __DIR__ . '/includes/rfq_helpers.php';
 require_rfq_access();
 
 // ─── Helpers (same logic as sourcing_rfq_tracker.php) ────────────────────────
@@ -9,9 +10,6 @@ require_rfq_access();
 function format_acquisition_purpose_submitted(array $rfq): string {
   $purpose = strtolower(trim((string)($rfq['acquisition_purpose'] ?? '')));
   $customer_name = trim((string)($rfq['buyer_name'] ?? ''));
-  if ($customer_name === '') {
-    $customer_name = trim((string)($rfq['contact_name'] ?? ''));
-  }
   if ($purpose === 'customer' || $purpose === 'customer request') {
     return $customer_name !== '' ? ('Customer Request: ' . $customer_name) : 'Customer Request';
   }
@@ -44,12 +42,6 @@ function build_rfq_email_text_submitted(array $rfq): string {
   $email_heading = $is_purchase_order ? 'PURCHASE ORDER (PO)' : 'REQUEST FOR QUOTATION (RFQ)';
   $request_number_label = $is_purchase_order ? 'PO #:         ' : 'RFQ #:        ';
 
-  $contact_name  = trim((string)($rfq['contact_name']  ?? ''));
-  $company_name  = trim((string)($rfq['company_name']  ?? ''));
-  $contact_email = trim((string)($rfq['contact_email'] ?? ''));
-  $contact_phone = trim((string)($rfq['contact_phone'] ?? ''));
-  $requested_by  = trim((string)($rfq['requested_by_username'] ?? 'Unknown'));
-
   $lines = [
     $sep,
     $email_heading,
@@ -65,20 +57,7 @@ function build_rfq_email_text_submitted(array $rfq): string {
     $sep2,
   ];
 
-  if ($company_name !== '') {
-    $lines[] = 'Company:          ' . $company_name;
-  }
-  if ($contact_name !== '') {
-    $lines[] = 'Contact:          ' . $contact_name;
-  } else {
-    $lines[] = 'Requested By:     ' . $requested_by;
-  }
-  if ($contact_email !== '') {
-    $lines[] = 'Email:            ' . $contact_email;
-  }
-  if ($contact_phone !== '') {
-    $lines[] = 'Phone:            ' . $contact_phone;
-  }
+  $lines = array_merge($lines, rfq_from_lines($rfq));
 
   $normalized_request_category = $request_category !== '' ? $request_category : 'machine';
   $is_parts_request = strtolower($normalized_request_category) === 'parts';
@@ -163,7 +142,8 @@ if ($rfq_id === 0) {
 $stmt = $pdo->prepare(
   "SELECT r.id, r.request_category, r.request_title, r.machine_size, r.laser_watts, r.tube_type, r.part_category, r.part_specs, r.quantity,
           r.required_features, r.additional_notes, r.request_status, r.acquisition_purpose, r.buyer_name, r.created_at,
-          r.contact_name, r.company_name, r.contact_email, r.contact_phone, r.po_supplier_info, r.po_unit_price, r.po_line_total,
+          u.contact_name AS requester_contact_name, u.company_name AS requester_company_name,
+          u.email AS requester_email, u.contact_phone AS requester_phone, r.po_supplier_info, r.po_unit_price, r.po_line_total,
           r.po_expected_delivery_date, r.po_delivery_address, r.po_payment_terms, r.po_shipping_method, r.po_shipping_cost, r.po_total_amount,
           u.username AS requested_by_username
    FROM rfq_requests r

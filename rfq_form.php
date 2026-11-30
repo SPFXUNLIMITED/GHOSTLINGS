@@ -2,6 +2,7 @@
 require __DIR__ . '/db.php';
 require __DIR__ . '/layout.php';
 require __DIR__ . '/auth.php';
+require_once __DIR__ . '/includes/rfq_helpers.php';
 require_rfq_access();
 
 const MAX_RFQ_QUANTITY = 1000;
@@ -60,6 +61,8 @@ $fields = [
   'part_specs'      => '',
   'quantity'        => '1',
   'required_features' => '',
+  'air_pump_150w' => '',
+  'exhaust_fan_550w' => '',
   'additional_notes'  => '',
 ];
 $profile_contact_fields = [
@@ -127,6 +130,8 @@ if ($is_edit_mode && $_SERVER['REQUEST_METHOD'] !== 'POST') {
     $fields['part_specs'] = (string)($editing_rfq['part_specs'] ?? '');
     $fields['quantity'] = (string)($editing_rfq['quantity'] ?? '1');
     $fields['required_features'] = (string)($editing_rfq['required_features'] ?? '');
+    [$fields['required_features'], $optional_features] = rfq_split_optional_features($fields['required_features']);
+    $fields = array_merge($fields, $optional_features);
     $fields['additional_notes'] = (string)($editing_rfq['additional_notes'] ?? '');
   }
 }
@@ -147,6 +152,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if ($forced_request_category !== null) {
     $fields['request_category'] = $forced_request_category;
   }
+  $stored_required_features = rfq_join_optional_features($fields['required_features'], $fields);
 
   if (!in_array($fields['request_type'], REQUEST_TYPES, true)) {
     $errors[] = 'Request type must be RFQ or Sourcing.';
@@ -165,7 +171,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($fields['machine_size'] === '') $errors[] = 'Machine size is required for machine requests.';
     if ($fields['laser_watts'] === '') $errors[] = 'Laser watts is required for machine requests.';
     if ($fields['tube_type'] === '') $errors[] = 'Tube type is required for machine requests.';
-    if ($fields['required_features'] === '') $errors[] = 'Required features are required for machine requests.';
+    if ($stored_required_features === '') $errors[] = 'Required features are required for machine requests.';
   } else {
     if ($fields['part_category'] === '') $errors[] = 'Part category is required for parts requests.';
     if ($fields['part_specs'] === '') $errors[] = 'Part specs are required for parts requests.';
@@ -188,7 +194,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
   }
 
-  if (strlen($fields['required_features']) > 5000) {
+  if (strlen($stored_required_features) > 5000) {
     $errors[] = 'Required features must be 5000 characters or fewer.';
   }
   if (strlen($fields['part_specs']) > 5000) {
@@ -206,12 +212,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($is_edit_mode) {
       $stmt = $pdo->prepare(
         "UPDATE rfq_requests SET
-          request_category = ?, acquisition_purpose = ?, urgency = ?, buyer_name = ?, buyer_company = ?, buyer_email = ?, buyer_phone = ?,
+          requested_by = ?, request_category = ?, acquisition_purpose = ?, urgency = ?, buyer_name = ?, buyer_company = ?, buyer_email = ?, buyer_phone = ?,
           request_title = ?, machine_size = ?, laser_watts = ?, tube_type = ?, part_category = ?, part_specs = ?,
           quantity = ?, required_features = ?, additional_notes = ?
          WHERE id = ?"
       );
       $stmt->execute([
+        current_user_id(),
         $fields['request_category'],
         $fields['acquisition_purpose'],
         $fields['urgency'],
@@ -226,7 +233,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $fields['request_category'] === 'parts' ? $fields['part_category'] : null,
         $fields['request_category'] === 'parts' ? $fields['part_specs'] : null,
         (int)$fields['quantity'],
-        $fields['request_category'] === 'machine' ? $fields['required_features'] : null,
+        $fields['request_category'] === 'machine' ? $stored_required_features : null,
         $fields['additional_notes'] === '' ? null : $fields['additional_notes'],
         $edit_rfq_id,
       ]);
@@ -263,7 +270,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $fields['request_category'] === 'parts' ? $fields['part_category'] : null,
         $fields['request_category'] === 'parts' ? $fields['part_specs'] : null,
         (int)$fields['quantity'],
-        $fields['request_category'] === 'machine' ? $fields['required_features'] : null,
+        $fields['request_category'] === 'machine' ? $stored_required_features : null,
         $fields['additional_notes'] === '' ? null : $fields['additional_notes'],
       ]);
 
@@ -290,6 +297,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'part_specs'      => '',
         'quantity'        => '1',
         'required_features' => '',
+        'air_pump_150w' => '',
+        'exhaust_fan_550w' => '',
         'additional_notes'  => '',
       ];
       $fields = array_merge($fields, $profile_contact_fields);
@@ -446,6 +455,12 @@ render_header($is_edit_mode ? ('Edit RFQ #' . $edit_rfq_id) : ($is_parts_entrypo
       <textarea name="required_features" rows="5" maxlength="5000" data-required-on="machine"
                placeholder="List required machine features: chiller type, autofocus, rotary, software support, etc."><?= h($fields['required_features']) ?></textarea>
     </div>
+    <?php foreach (RFQ_OPTIONAL_FEATURES as $feature_field => $feature_label): ?>
+    <div class="machine-only">
+      <label for="<?= h($feature_field) ?>"><?= h($feature_label) ?></label>
+      <input type="checkbox" id="<?= h($feature_field) ?>" name="<?= h($feature_field) ?>" value="1" <?= $fields[$feature_field] === '1' ? 'checked' : '' ?> />
+    </div>
+    <?php endforeach; ?>
     <div class="full parts-only">
       <label>Part Specs <span style="color:var(--d)">*</span></label>
       <textarea name="part_specs" rows="5" maxlength="5000" data-required-on="parts"
